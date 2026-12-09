@@ -1,0 +1,198 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Pillar 0: Global Safety Net (Default-Deny Catch-All)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Phase 3: Hardened Primitive Helpers
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    // Pillar 2 & Pillar 5: Validation Blueprint (Anti-Update-Gap & Total Array Guarding)
+    function isValidEventBlueprint(data) {
+      return data.keys().hasAll([
+        'ownerId',
+        'eventType',
+        'eventName',
+        'eventDate',
+        'guestCount',
+        'totalBudget',
+        'currency',
+        'location',
+        'culturalContext',
+        'inclusivityTags',
+        'customPrompt',
+        'themeName',
+        'themeConcept',
+        'cacheHash',
+        'status',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.keys().hasOnly([
+        'ownerId',
+        'eventType',
+        'eventName',
+        'eventDate',
+        'guestCount',
+        'totalBudget',
+        'currency',
+        'location',
+        'culturalContext',
+        'inclusivityTags',
+        'customPrompt',
+        'themeName',
+        'themeConcept',
+        'cacheHash',
+        'status',
+        'createdAt',
+        'updatedAt'
+      ]) &&
+      data.ownerId is string &&
+      data.ownerId.size() >= 1 &&
+      data.ownerId.size() <= 128 &&
+      data.ownerId.matches('^[a-zA-Z0-9_\\-]+$') &&
+      data.ownerId == request.auth.uid &&
+      data.eventType is string &&
+      data.eventType.size() <= 20 &&
+      (data.eventType == 'wedding' || data.eventType == 'birthday' || data.eventType == 'community') &&
+      data.eventName is string &&
+      data.eventName.size() >= 1 &&
+      data.eventName.size() <= 120 &&
+      data.eventDate is string &&
+      data.eventDate.size() == 10 &&
+      data.eventDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') &&
+      data.guestCount is int &&
+      data.guestCount >= 1 &&
+      data.guestCount <= 100000 &&
+      data.totalBudget is int &&
+      data.totalBudget >= 100 &&
+      data.totalBudget <= 10000000 &&
+      data.currency is string &&
+      data.currency.size() == 3 &&
+      (data.currency == 'USD' || data.currency == 'INR' || data.currency == 'EUR' || data.currency == 'GBP') &&
+      data.location is string &&
+      data.location.size() >= 1 &&
+      data.location.size() <= 120 &&
+      data.culturalContext is string &&
+      data.culturalContext.size() <= 300 &&
+      data.inclusivityTags is list &&
+      data.inclusivityTags.size() <= 8 &&
+      (data.inclusivityTags.size() == 0 || data.inclusivityTags[0] is string) &&
+      data.inclusivityTags.hasOnly([
+        'Wheelchair Accessible',
+        'Sensory-Friendly',
+        'Jain',
+        'Vegan',
+        'Halal',
+        'Gluten-Free',
+        'Kosher',
+        'Nut-Free'
+      ]) &&
+      data.customPrompt is string &&
+      data.customPrompt.size() <= 400 &&
+      data.themeName is string &&
+      data.themeName.size() >= 1 &&
+      data.themeName.size() <= 90 &&
+      data.themeConcept is string &&
+      data.themeConcept.size() >= 1 &&
+      data.themeConcept.size() <= 320 &&
+      data.cacheHash is string &&
+      data.cacheHash.size() >= 1 &&
+      data.cacheHash.size() <= 64 &&
+      data.cacheHash.matches('^[a-zA-Z0-9_\\-]+$') &&
+      data.status is string &&
+      data.status.size() <= 16 &&
+      (data.status == 'active' || data.status == 'archived') &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isEditBlueprintAction() {
+      return existing().ownerId == request.auth.uid &&
+        existing().status != 'archived' &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().status == 'active' &&
+        incoming().updatedAt == request.time;
+    }
+
+    function isArchiveBlueprintAction() {
+      return existing().ownerId == request.auth.uid &&
+        existing().status == 'active' &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().status == 'archived' &&
+        incoming().updatedAt == request.time;
+    }
+
+    match /eventBlueprints/{blueprintId} {
+      allow get: if isVerifiedUser() &&
+        isValidId(blueprintId) &&
+        existing().ownerId == request.auth.uid;
+
+      allow list: if isVerifiedUser() &&
+        resource.data.ownerId == request.auth.uid;
+
+      allow create: if isVerifiedUser() &&
+        isValidId(blueprintId) &&
+        isValidEventBlueprint(incoming()) &&
+        incoming().status == 'active' &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser() &&
+        isValidId(blueprintId) &&
+        isValidEventBlueprint(incoming()) && (
+          (isEditBlueprintAction() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'eventType',
+              'eventName',
+              'eventDate',
+              'guestCount',
+              'totalBudget',
+              'currency',
+              'location',
+              'culturalContext',
+              'inclusivityTags',
+              'customPrompt',
+              'themeName',
+              'themeConcept',
+              'cacheHash',
+              'updatedAt'
+            ])
+          ) ||
+          (isArchiveBlueprintAction() &&
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'status',
+              'updatedAt'
+            ])
+          )
+        );
+
+      allow delete: if isVerifiedUser() &&
+        isValidId(blueprintId) &&
+        existing().ownerId == request.auth.uid;
+    }
+  }
+}

@@ -1,0 +1,132 @@
+{
+  "entities": {
+    "EventBlueprint": {
+      "title": "EventBlueprint",
+      "description": "A user-owned celebration and event planning blueprint persisted in Firestore.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "description": "Firebase Auth UID of the blueprint owner.",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "eventType": {
+          "type": "string",
+          "description": "Archetype of the event.",
+          "enum": ["wedding", "birthday", "community"]
+        },
+        "eventName": {
+          "type": "string",
+          "description": "Title of the celebration.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "eventDate": {
+          "type": "string",
+          "description": "ISO date of the event (YYYY-MM-DD).",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "guestCount": {
+          "type": "integer",
+          "description": "Expected guest headcount (1 to 100000)."
+        },
+        "totalBudget": {
+          "type": "integer",
+          "description": "Total budget cap in base USD (100 to 10000000)."
+        },
+        "currency": {
+          "type": "string",
+          "description": "Display currency code.",
+          "enum": ["USD", "INR", "EUR", "GBP"]
+        },
+        "location": {
+          "type": "string",
+          "description": "Venue or architectural setting.",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "culturalContext": {
+          "type": "string",
+          "description": "Cultural traditions and hospitality context.",
+          "minLength": 0,
+          "maxLength": 300
+        },
+        "inclusivityTags": {
+          "type": "array",
+          "description": "Bounded list (max 8) of dietary and accessibility tags."
+        },
+        "customPrompt": {
+          "type": "string",
+          "description": "Sanitized custom instructions.",
+          "minLength": 0,
+          "maxLength": 400
+        },
+        "themeName": {
+          "type": "string",
+          "description": "Curated creative theme title.",
+          "minLength": 1,
+          "maxLength": 90
+        },
+        "themeConcept": {
+          "type": "string",
+          "description": "Creative concept overview.",
+          "minLength": 1,
+          "maxLength": 320
+        },
+        "cacheHash": {
+          "type": "string",
+          "description": "Deterministic FNV-1a hash signature.",
+          "minLength": 1,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "status": {
+          "type": "string",
+          "description": "Lifecycle status of the blueprint (locked once archived).",
+          "enum": ["active", "archived"]
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the blueprint was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the blueprint was last modified."
+        }
+      },
+      "required": [
+        "ownerId",
+        "eventType",
+        "eventName",
+        "eventDate",
+        "guestCount",
+        "totalBudget",
+        "currency",
+        "location",
+        "culturalContext",
+        "inclusivityTags",
+        "customPrompt",
+        "themeName",
+        "themeConcept",
+        "cacheHash",
+        "status",
+        "createdAt",
+        "updatedAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/eventBlueprints/{blueprintId}": {
+      "schema": {
+        "$ref": "#/entities/EventBlueprint"
+      },
+      "description": "Stores user-owned celebration blueprints with strict owner-only access, verified email requirement, and terminal archive locking."
+    }
+  }
+}

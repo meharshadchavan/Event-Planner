@@ -1,0 +1,13 @@
+node_modules
+.next
+out
+.git
+.firebase
+.antigravity
+.aistudio
+.playwright-cli
+.env*
+!.env.example
+firebase-applet-config.json
+.firebaserc
+*.log

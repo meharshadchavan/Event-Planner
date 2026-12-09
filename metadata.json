@@ -1,0 +1,8 @@
+{
+  "name": "Event Planner",
+  "description": "Enterprise-grade GenAI celebration and event planning workspace for college fests, workshops, weddings, birthdays, and community events powered by The Agent Trio.",
+  "requestFramePermissions": [],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
